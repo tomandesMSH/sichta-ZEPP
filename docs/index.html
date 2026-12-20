@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Šichta: rozpis směn z papíru na hodinky</title>
+<meta name="description" content="Převeďte papírový rozpis směn do jazyka Šichta, zkontrolujte ho v kalendáři a pošlete do hodinek Zepp OS.">
+<style>
+  :root {
+    --bg: #f6f5f8; --card: #ffffff; --ink: #1c1b1f; --muted: #67646d; --line: #e4e1e8;
+    --soft: #f1eff4; --accent: #e8590c; --accent-ink: #c2410c; --ok: #2b8a3e; --err: #c92a2a;
+    --shift: #fff0e6; --shift-ink: #9a3412; --night: #e7e5ff; --night-ink: #3730a3;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141316; --card: #1e1d21; --ink: #f2f0f5; --muted: #a29fa8; --line: #34323a;
+      --soft: #29272e; --accent-ink: #ff922b; --ok: #69db7c; --err: #ff6b6b;
+      --shift: #3a2414; --shift-ink: #ffc078; --night: #26244a; --night-ink: #b4b0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 40px 20px 72px; }
+  a { color: var(--accent-ink); }
+  h1 { font-size: 38px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 20px; margin: 0 0 6px; }
+  .lead { margin: 0; color: var(--muted); font-size: 18px; max-width: 680px; }
+  .step { display: inline-block; background: var(--accent); color: #fff; border-radius: 999px; width: 26px; height: 26px; text-align: center; font-weight: 700; font-size: 14px; line-height: 26px; margin-right: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+  .work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; margin-top: 12px; align-items: start; }
+  section { margin-top: 36px; }
+  button, .btn { font: inherit; font-size: 14px; border: 0; border-radius: 9px; padding: 9px 14px; background: var(--soft); color: var(--ink); cursor: pointer; }
+  button.primary, .btn.primary { background: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  input[type=text] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); min-width: 0; }
+  textarea { width: 100%; font: 14px/1.6 var(--mono); padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); resize: vertical; }
+  #editor { min-height: 420px; }
+  #ocrText { min-height: 140px; margin-top: 10px; }
+  .errors { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; }
+  .errors li { color: var(--err); padding: 4px 0; cursor: pointer; }
+  .errors code { font-family: var(--mono); color: var(--muted); }
+  .summary { font-size: 14px; margin-top: 10px; color: var(--ok); }
+  .month { margin-bottom: 18px; }
+  .month h3 { font-size: 15px; margin: 0 0 6px; display: flex; justify-content: space-between; }
+  .month h3 span { color: var(--muted); font-weight: 400; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .cal .dow { font-size: 12px; color: var(--muted); text-align: center; }
+  .cal .day { min-height: 54px; border-radius: 7px; background: var(--soft); padding: 3px 4px; font-size: 11px; line-height: 1.25; overflow: hidden; }
+  .cal .day.empty { background: transparent; }
+  .cal .day.today { outline: 2px solid var(--accent); }
+  .cal .num { font-weight: 700; font-size: 12px; color: var(--muted); }
+  .cal .sh { display: block; margin-top: 2px; border-radius: 4px; padding: 1px 3px; background: var(--shift); color: var(--shift-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal .sh.night { background: var(--night); color: var(--night-ink); }
+  .cal .sh.allday { background: transparent; color: var(--muted); padding: 0; }
+  pre.cheat { background: var(--soft); border-radius: 10px; padding: 14px; font: 13px/1.6 var(--mono); overflow-x: auto; margin: 10px 0 0; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  progress { width: 100%; margin-top: 10px; }
+  @media (max-width: 820px) { .grid2, .work { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Šichta</h1>
+    <p class="lead">Rozpis směn z papíru na hodinky Zepp OS. Papír přepíšete do jednoduchého jazyka Šichta
+      (ručně, přes AI nebo skenem tady v prohlížeči), zkontrolujete v kalendáři a vložíte do aplikace Zepp.</p>
+    <p class="muted">Všechno běží jen ve vašem prohlížeči, nic se neodesílá. <a href="https://github.com/tomandesMSH/sichta-ZEPP/blob/main/SICHTA.md">Popis jazyka</a></p>
+  </header>
+
+  <section>
+    <h2><span class="step">1</span>Naskenujte papír</h2>
+    <div class="grid2">
+      <div class="card">
+        <strong>Pomocí AI (nejpřesnější)</strong>
+        <p class="muted">Vyfoťte rozpis, pošlete fotku do Claude, ChatGPT nebo Gemini a vložte k ní připravený prompt.
+          AI pochopí i tabulky se jmény a legendou. Odpověď vložte do editoru níže.</p>
+        <div class="row">
+          <input type="text" id="name" placeholder="Vaše jméno v rozpisu" style="flex:1">
+          <button class="primary" id="copyPrompt">Zkopírovat prompt</button>
+        </div>
+      </div>
+      <div class="card">
+        <strong>Přímo tady (rozpoznání textu)</strong>
+        <p class="muted">Funguje na rozpisy ve tvaru „datum čas“ na řádek. Tabulky raději přes AI.
+          Při prvním použití se stáhne Tesseract.js (~10 MB) s češtinou.</p>
+        <div class="row">
+          <label class="btn primary" for="photo">Vybrat / vyfotit</label>
+          <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+          <button id="ocrConvert" disabled>Převést do editoru</button>
+        </div>
+        <progress id="ocrProgress" max="1" value="0" hidden></progress>
+        <textarea id="ocrText" placeholder="Rozpoznaný text se objeví tady. Můžete ho opravit." hidden></textarea>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span>Zkontrolujte rozpis</h2>
+    <div class="work">
+      <div class="card">
+        <textarea id="editor" spellcheck="false"></textarea>
+        <div id="summary" class="summary"></div>
+        <ul id="errors" class="errors"></ul>
+      </div>
+      <div class="card" id="calendar"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span>Pošlete do hodinek</h2>
+    <div class="card">
+      <p class="muted" style="margin-top:0">V telefonu otevřete aplikaci Zepp › Profil › vaše hodinky › Nastavení aplikací › <b>Šichta</b> ›
+        <b>Rozpis v jazyce Šichta</b> a vložte zkopírovaný text. Pak otevřete Šichtu na hodinkách.</p>
+      <div class="row">
+        <button class="primary" id="copyZepp">Kopírovat pro Zepp</button>
+        <button id="dlSichta">Stáhnout .sichta</button>
+        <button id="dlIcs">Stáhnout .ics (kalendář)</button>
+        <button id="share">Odkaz pro telefon</button>
+      </div>
+      <p class="muted">„Kopírovat pro Zepp“ spojí řádky středníkem, takže je jedno, jestli pole v aplikaci Zepp zachová konce řádků.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tahák</h2>
+    <div class="card">
+<pre class="cheat"># komentář
+rok 2026                     výchozí rok pro data bez roku
+R = 6-14 Ranní               zkratka směny (+ poznámka)
+N = 22-6 Noční               konec dřív než začátek = přes půlnoc
+V = volno                    zkratka pro volno
+21.12. R                     jeden den
+22.12. 6:30-15:00 sklad      čas + poznámka
+23.12.-27.12. N              rozsah
+29.12., 30.12. 6-10 + 18-22  výčet, dvě směny v jednom dni
+24.12. volno                 ten den nic (přepíše dřívější řádky)
+prosinec: R R O - - N N      n-tá položka = n-tý den měsíce
+21.12.: R O - N              položky po sobě od daného dne</pre>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { parse } from './lib/sichta.js'
+import { toIcs } from './lib/ics.js'
+import { isoDate, span, daysInMonth, fromIso } from './lib/dates.js'
+import { PROMPT } from './lib/prompt.js'
+
+const $ = (id) => document.getElementById(id)
+const editor = $('editor')
+const STORE = 'sichta-text'
+const EXAMPLE = `# Příklad: smažte a vložte svůj rozpis
+R = 6-14 Ranní
+O = 14-22 Odpolední
+N = 22-6 Noční
+V = volno
+
+${monthName(new Date())}: R R O O V V N N N V V R R R O O V V N N N V V R R - - O O O N
+`
+
+function monthName(d) {
+  return ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'][d.getMonth()] + ' ' + d.getFullYear()
+}
+
+function toast(msg) {
+  const t = $('toast')
+  t.textContent = msg
+  t.classList.add('show')
+  clearTimeout(toast.t)
+  toast.t = setTimeout(() => t.classList.remove('show'), 2200)
+}
+
+async function copy(text, msg) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch (e) {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    ta.remove()
+  }
+  toast(msg)
+}
+
+function download(name, text, type) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+// ---- share link: text in the URL hash ----
+const b64 = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))
+
+function initialText() {
+  const m = location.hash.match(/^#t=(.+)$/)
+  if (m) {
+    try { return unb64(m[1]) } catch (e) { /* ignore */ }
+  }
+  return localStorage.getItem(STORE) || EXAMPLE
+}
+
+// ---- live preview ----
+const WD = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const hours = (m) => String(Math.round(m / 6) / 10).replace('.', ',') + ' h'
+
+function renderCalendar(shifts) {
+  const today = isoDate(new Date())
+  const byDay = {}
+  for (const s of shifts) (byDay[s.d] = byDay[s.d] || []).push(s)
+  const months = [...new Set(shifts.map((s) => s.d.slice(0, 7)))].sort().slice(0, 12)
+  if (!months.length) return '<p class="muted">Tady se ukáže kalendář rozpoznaných směn.</p>'
+  return months.map((ym) => {
+    const [y, m] = ym.split('-').map(Number)
+    const first = (new Date(y, m - 1, 1).getDay() + 6) % 7
+    const total = shifts.filter((s) => s.d.startsWith(ym)).reduce((a, s) => a + (s.a ? 0 : s.e - s.s), 0)
+    let cells = WD.map((d) => `<div class="dow">${d}</div>`).join('')
+    for (let i = 0; i < first; i++) cells += '<div class="day empty"></div>'
+    for (let d = 1; d <= daysInMonth(y, m); d++) {
+      const iso = ym + '-' + (d < 10 ? '0' : '') + d
+      const list = byDay[iso] || []
+      cells += `<div class="day${iso === today ? ' today' : ''}"><span class="num">${d}</span>` +
+        list.map((s) => `<span class="sh${s.a ? ' allday' : s.e > 1440 ? ' night' : ''}" title="${esc(span(s) + (s.n ? ' · ' + s.n : ''))}">${esc(span(s))}</span>`).join('') +
+        '</div>'
+    }
+    return `<div class="month"><h3>${esc(monthName(new Date(y, m - 1, 1)))}<span>${shifts.filter((s) => s.d.startsWith(ym)).length} směn · ${hours(total)}</span></h3><div class="cal">${cells}</div></div>`
+  }).join('')
+}
+
+let parsed = { shifts: [], errors: [] }
+function update() {
+  const text = editor.value
+  localStorage.setItem(STORE, text)
+  parsed = parse(text)
+  const total = parsed.shifts.reduce((a, s) => a + (s.a ? 0 : s.e - s.s), 0)
+  $('summary').textContent = parsed.shifts.length
+    ? `Rozpoznáno ${parsed.shifts.length} směn, ${hours(total)}.`
+    : 'Zatím žádná směna.'
+  $('errors').innerHTML = parsed.errors.map((e) =>
+    `<li data-line="${e.line}">Řádek ${e.line}: ${esc(e.msg)}<br><code>${esc(e.text)}</code></li>`).join('')
+  $('calendar').innerHTML = renderCalendar(parsed.shifts)
+}
+
+// Click an error: select that line in the editor.
+$('errors').addEventListener('click', (ev) => {
+  const li = ev.target.closest('li')
+  if (!li) return
+  const n = Number(li.dataset.line)
+  const lines = editor.value.split('\n')
+  const start = lines.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0)
+  editor.focus()
+  editor.setSelectionRange(start, start + (lines[n - 1] || '').length)
+})
+
+let timer
+editor.addEventListener('input', () => {
+  clearTimeout(timer)
+  timer = setTimeout(update, 150)
+})
+
+// ---- step 1: AI prompt ----
+$('copyPrompt').addEventListener('click', () => {
+  const name = $('name').value.trim()
+  copy(PROMPT.replace('[DOPLŇTE JMÉNO]', name || '[DOPLŇTE JMÉNO]'), 'Prompt zkopírován. Vložte ho do AI spolu s fotkou.')
+})
+
+// ---- step 1: OCR in the browser ----
+let tesseract = null
+function loadTesseract() {
+  if (tesseract) return tesseract
+  tesseract = new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+    s.onload = () => resolve(window.Tesseract)
+    s.onerror = () => { tesseract = null; reject(new Error('Tesseract.js se nepodařilo načíst')) }
+    document.head.appendChild(s)
+  })
+  return tesseract
+}
+
+$('photo').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0]
+  if (!file) return
+  const bar = $('ocrProgress')
+  bar.hidden = false
+  bar.removeAttribute('value')
+  $('ocrText').hidden = false
+  $('ocrText').value = 'Rozpoznávám…'
+  try {
+    const T = await loadTesseract()
+    const res = await T.recognize(file, 'ces', {
+      logger: (m) => { if (m.status === 'recognizing text') bar.value = m.progress },
+    })
+    $('ocrText').value = res.data.text.trim()
+    $('ocrConvert').disabled = false
+  } catch (e) {
+    $('ocrText').value = 'Chyba: ' + e.message
+  } finally {
+    bar.hidden = true
+  }
+})
+
+// Heuristic: keep lines that contain a date and a time range, comment out the rest.
+export function guessFromText(raw) {
+  const DATE = /(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})?/
+  const TIME = /(\d{1,2}(?:[:.]\d{2})?)\s*[-–—]\s*(\d{1,2}(?:[:.]\d{2})?)/
+  const out = ['# Převedeno ze skenu – zkontrolujte řádky s #?']
+  for (const line of raw.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const d = line.match(DATE)
+    const rest = d ? line.slice(d.index + d[0].length) : ''
+    const t = rest.match(TIME)
+    if (d && t) {
+      const note = rest.slice(t.index + t[0].length).replace(/[|]/g, ' ').trim()
+      out.push(`${d[1]}.${d[2]}.${d[3] || ''} ${t[1]}-${t[2]}${note ? ' ' + note : ''}`)
+    } else if (d && /volno|dovol|V\b/i.test(rest)) {
+      out.push(`${d[1]}.${d[2]}.${d[3] || ''} volno`)
+    } else {
+      out.push('#? ' + line)
+    }
+  }
+  return out.join('\n')
+}
+
+$('ocrConvert').addEventListener('click', () => {
+  const add = guessFromText($('ocrText').value)
+  editor.value = (editor.value.trim() ? editor.value.trimEnd() + '\n\n' : '') + add + '\n'
+  update()
+  editor.scrollIntoView({ behavior: 'smooth' })
+})
+
+// ---- step 3: export ----
+function compact() {
+  return editor.value.split('\n').map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean).join('; ')
+}
+$('copyZepp').addEventListener('click', () => {
+  if (parsed.errors.length && !confirm('Rozpis obsahuje ' + parsed.errors.length + ' chyb. Chybné řádky se přeskočí. Pokračovat?')) return
+  copy(compact(), 'Zkopírováno. Vložte do nastavení Šichty v aplikaci Zepp.')
+})
+$('dlSichta').addEventListener('click', () => download('rozpis.sichta', editor.value, 'text/plain;charset=utf-8'))
+$('dlIcs').addEventListener('click', () => download('smeny.ics', toIcs(parsed.shifts), 'text/calendar;charset=utf-8'))
+$('share').addEventListener('click', () => {
+  const url = location.origin + location.pathname + '#t=' + b64(editor.value)
+  history.replaceState(null, '', url)
+  copy(url, 'Odkaz zkopírován. Otevřete ho v telefonu.')
+})
+
+editor.value = initialText()
+update()
+</script>
+</body>
+</html>
