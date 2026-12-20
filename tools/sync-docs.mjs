@@ -12,7 +12,7 @@ export function docsFiles() {
   for (const name of ['dates.js', 'sichta.js', 'ics.js', 'shifts.js']) {
     files[name] = HEADER + readFileSync(root + 'shared/' + name, 'utf8')
   }
-  const md = readFileSync(root + 'SICHTA.md', 'utf8')
+  const md = readFileSync(root + 'SICHTA.md', 'utf8').replace(/\r\n/g, '\n')
   const m = md.match(/<!-- prompt:start -->\s*```text\n([\s\S]*?)```\s*<!-- prompt:end -->/)
   if (!m) throw new Error('prompt markers not found in SICHTA.md')
   files['prompt.js'] = HEADER + 'export const PROMPT = ' + JSON.stringify(m[1].trim()) + '\n'

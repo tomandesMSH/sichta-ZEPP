@@ -1,50 +1,52 @@
-// Generates assets/common.{r,s}/icon.png: a week of shift blocks on a dark
-// circle (7 day columns, orange = shift, grey = volno), plus the favicons
-// in docs/. No dependencies.
+// Generates assets/common.{r,s}/icon.png: an orange hard hat (construction
+// worker) above a green "shift" bar on a dark circle, plus the favicons in
+// docs/. Shapes are drawn on a 248 px grid with 4x4 supersampling. No dependencies.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 
 const SIZE = 248
+const SS = 4
 const BG = [0x1c, 0x1c, 0x1e]
-const TRACK = [0x3a, 0x3a, 0x3c]
-const SHIFT = [0xff, 0x92, 0x2b]
+const HAT = [0xff, 0x92, 0x2b]
+const DARK = [0xe8, 0x59, 0x0c]
+const LIGHT = [0xff, 0xc0, 0x78]
 const NOW = [0x69, 0xdb, 0x7c]
-// [start, end] in hours per day, null = volno
-const WEEK = [[6, 14], [6, 14], [14, 22], null, [14, 22], [0, 6], null]
-const TODAY = 2
+
+// colour at a point of the 248 grid, null = outside the circle
+function shade(x, y) {
+  const c = SIZE / 2
+  if (Math.hypot(x - c, y - c) > c - 1) return null
+  const dome = y <= 142 && ((x - 124) / 74) ** 2 + ((y - 142) / 80) ** 2 <= 1
+  if (inRounded(x, y, 28, 136, 192, 26, 13)) return DARK // brim
+  if (dome) {
+    if (x >= 112 && x <= 136 && y >= 66) return DARK // ridge
+    if (((x - 86) / 12) ** 2 + ((y - 100) / 22) ** 2 <= 1) return LIGHT // shine
+    return HAT
+  }
+  if (inRounded(x, y, 82, 178, 84, 14, 7)) return NOW
+  return BG
+}
 
 function render(size) {
-  const k = size / SIZE
+  const k = SIZE / size
   const px = Buffer.alloc(size * size * 4)
-  const c = size / 2
-  const r = size / 2 - 1 * k
-  const colW = 18 * k
-  const pitch = 26 * k
-  const left = c - (7 * pitch - (pitch - colW)) / 2
-  const top = 56 * k
-  const height = 136 * k
-  const rad = 9 * k
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4
-      const alpha = Math.max(0, Math.min(1, r - Math.hypot(x + 0.5 - c, y + 0.5 - c) + 0.5))
-      let rgb = BG
-      for (let d = 0; d < 7; d++) {
-        const x0 = left + d * pitch
-        if (inRounded(x, y, x0, top, colW, height, rad)) {
-          rgb = TRACK
-          const sh = WEEK[d]
-          if (sh) {
-            const y0 = top + (sh[0] / 24) * height
-            const h = ((sh[1] - sh[0]) / 24) * height
-            if (inRounded(x, y, x0, y0, colW, h, rad)) rgb = d === TODAY ? NOW : SHIFT
-          }
+      let r = 0, g = 0, b = 0, n = 0
+      for (let sy = 0; sy < SS; sy++) {
+        for (let sx = 0; sx < SS; sx++) {
+          const rgb = shade((x + (sx + 0.5) / SS) * k, (y + (sy + 0.5) / SS) * k)
+          if (!rgb) continue
+          r += rgb[0]; g += rgb[1]; b += rgb[2]; n++
         }
       }
-      px[i] = rgb[0]
-      px[i + 1] = rgb[1]
-      px[i + 2] = rgb[2]
-      px[i + 3] = Math.round(alpha * 255)
+      const i = (y * size + x) * 4
+      if (n) {
+        px[i] = Math.round(r / n)
+        px[i + 1] = Math.round(g / n)
+        px[i + 2] = Math.round(b / n)
+      }
+      px[i + 3] = Math.round((n / (SS * SS)) * 255)
     }
   }
   return encodePng(size, px)

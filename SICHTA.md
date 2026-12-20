@@ -55,7 +55,9 @@ nebo volno: `-`, `.`, `x`, `volno` (a vlastní zkratky typu `V = volno`).
    celý měsíc jedním řádkem a pak opravit jednotlivé dny.
 2. Zkratka musí být nadefinovaná **před** prvním použitím.
 3. Řádky lze oddělit i středníkem `;` (pro vkládání do jednořádkového pole v aplikaci Zepp):
-   `R = 6-14; O = 14-22; prosinec: R R O`.
+   `R = 6-14; O = 14-22; prosinec: R R O`. Když text nemá žádný konec řádku (ztratil se při vkládání),
+   Šichta je doplní sama před `#`, `rok 2026`, `R =`, `prosinec:` a před každé datum, které není
+   druhou částí rozsahu nebo výčtu.
 4. Chybný řádek se přeskočí a nahlásí se jeho číslo a důvod česky. Ostatní řádky platí dál.
 
 ## Kontrola souboru

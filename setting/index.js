@@ -7,7 +7,7 @@
 //   icsCache   JSON written by the Side Service (fetch result)
 //   status     JSON { ok, text, time } written by the Side Service (last watch sync)
 // Writing to settingsStorage re-renders the page.
-import { parse, parseDate, parseTime } from '../shared/sichta.js'
+import { parse, parseDate, parseTime, restoreLines } from '../shared/sichta.js'
 import { isoDate, span } from '../shared/dates.js'
 import { WEEKDAYS, dm, hoursText, minutesOf, countText } from '../shared/shifts.js'
 
@@ -246,7 +246,8 @@ AppSettingsPage({
       h('Rozpis v jazyce Šichta'),
       line('Celý rozpis jako text, např. přepsaný z papíru pomocí AI nebo z webu Šichta (odkaz v README). Syntaxe je dole.'),
       input(script ? 'Nahradit celý rozpis' : 'Vložit rozpis', '', 'R = 6-14; prosinec: R R O - - N', (v) => {
-        const t = String(v || '').trim()
+        // the input is one line: put back line breaks lost when pasting
+        const t = restoreLines(String(v || '').trim())
         if (t) storage.setItem('script', t)
       }, 20000),
       script ? input('Přidat řádek na konec', '', '24.12. volno', (v) => {
@@ -258,7 +259,10 @@ AppSettingsPage({
             scriptLines.slice(0, 40).map((l) => View({}, [Text({ style: { fontSize: '12px', lineHeight: '18px', fontFamily: 'monospace', color: C.ink } }, [l])]))
               .concat(scriptLines.length > 40 ? [line('… a dalších ' + (scriptLines.length - 40) + ' řádků', { fontSize: '12px' })] : []))
         : null,
-      script ? line('Rozpoznáno: ' + countText(parsed.shifts.length, 'směna', 'směny', 'směn') + ', ' + hoursText(parsed.shifts.reduce((a, s) => a + minutesOf(s), 0)) + '.', { color: C.ok, marginTop: '8px' }) : null,
+      script && !parsed.shifts.length && !parsed.errors.length
+        ? line('Rozpis neobsahuje žádnou směnu (vše je komentář nebo volno). Pokud se při vkládání ztratily konce řádků, oddělte řádky středníkem „;“.', { color: C.err, marginTop: '8px' })
+        : null,
+      script && parsed.shifts.length ? line('Rozpoznáno: ' + countText(parsed.shifts.length, 'směna', 'směny', 'směn') + ', ' + hoursText(parsed.shifts.reduce((a, s) => a + minutesOf(s), 0)) + '.', { color: C.ok, marginTop: '8px' }) : null,
       ...parsed.errors.slice(0, 10).map((e) => line('Řádek ' + e.line + ': ' + e.msg + '  [' + e.text + ']', { color: C.err, fontSize: '13px' })),
       preview.length
         ? View({ style: { marginTop: '8px' } }, preview.map((s) => line(dayLabel(s.d) + '  ' + span(s) + (s.n ? ' · ' + s.n : ''), { color: C.ink, fontSize: '13px', marginTop: '0' })))

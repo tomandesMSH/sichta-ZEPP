@@ -189,6 +189,47 @@ function rowStart(head, ctx) {
   return null
 }
 
+const WEEKDAY_TOKEN = /^(?:po|út|ut|st|čt|ct|pá|pa|so|ne)\.?$/i
+const DATE_TOKEN = /^(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.(?:\d{4})?)/
+const isDateToken = (t) => DATE_TOKEN.test(t || '')
+const isMonthWord = (t) => !!MONTHS[fold(String(t || '').replace(/:$/, ''))]
+
+/**
+ * Text pasted into a one-line field (the Zepp app's settings input) loses its
+ * line breaks, so "# nadpis rok 2026 R = 6-14 prosinec: R R" would be one
+ * comment. With no newline in the text, this puts a line break back before
+ * every token that can only start a line: "#", "rok 2026", "R =", "prosinec:"
+ * and dates that are not the second half of a range or list.
+ */
+export function restoreLines(text) {
+  const src = String(text || '')
+  if (/\n/.test(src)) return src
+  const tokens = src
+    .replace(/(\d{1,2})\.\s+(\d{1,2})\./g, '$1.$2.')
+    .split(/\s+/)
+    .filter(Boolean)
+  const starts = new Set()
+  tokens.forEach((t, i) => {
+    const next = tokens[i + 1] || ''
+    const prev = tokens[i - 1] || ''
+    if (/^#/.test(t)) starts.add(i)
+    else if (/^rok$/i.test(t) && /^\d{4};?$/.test(next)) starts.add(i)
+    else if (/^[^\s=#:;]+$/.test(t) && /^=/.test(next)) starts.add(i)
+    else if (/^[^\s=#:;]+=/.test(t) && !isDateToken(t)) starts.add(i)
+    else if (/^\p{L}+:$/u.test(t) && isMonthWord(t)) starts.add(i)
+    else if (isMonthWord(t) && /^\d{4}:$/.test(next)) starts.add(i)
+    else if (/^(?:\d{1,2}\/\d{4}|\d{4}-\d{1,2}):$/.test(t)) starts.add(i)
+    else if (isDateToken(t)) {
+      // second half of "23.12. - 27.12." or "29.12., 30.12." stays on its line
+      if (/[,–-]$/.test(prev) && prev.length > 1) return
+      if (/^[–-]$/.test(prev) && isDateToken(tokens[i - 2])) return
+      if (prev === ',') return
+      starts.add(WEEKDAY_TOKEN.test(prev) ? i - 1 : i)
+    }
+  })
+  return tokens.map((t, i) => (i && starts.has(i) ? '\n' : i ? ' ' : '') + t).join('')
+}
+
 /**
  * Parses Šichta text. Never throws: bad lines are reported in `errors`
  * (Czech messages) and skipped.
@@ -200,7 +241,7 @@ export function parse(text, opts) {
   const days = {} // date -> [{ s, e, n }]
   const errors = []
 
-  const lines = String(text || '').split(/\r?\n|;/)
+  const lines = restoreLines(text).split(/\r?\n|;/)
   lines.forEach((raw, i) => {
     const line = normalizeLine(raw.replace(/#.*$/, ''))
     if (!line) return

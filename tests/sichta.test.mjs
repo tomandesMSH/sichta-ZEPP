@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parse, format, parseDate, parseTime, parseTimeRange } from '../shared/sichta.js'
+import { parse, format, parseDate, parseTime, parseTimeRange, restoreLines } from '../shared/sichta.js'
 
 const today = '2026-12-20'
 const p = (text) => parse(text, { today })
@@ -83,4 +83,18 @@ test('format round-trips', () => {
   const again = parse(format(r.shifts), { today })
   assert.deepEqual(again.errors, [])
   assert.deepEqual(again.shifts, r.shifts)
+})
+
+test('text pasted without line breaks is split back into lines', () => {
+  const flat = '# Rozpis PROSINEC (19:00–22:30) rok 2026 T = 19-22:30 Večer prosinec: T T T - T T - - - - - T T T - - - - T T'
+  assert.equal(restoreLines(flat), '# Rozpis PROSINEC (19:00–22:30)\nrok 2026\nT = 19-22:30 Večer\nprosinec: T T T - T T - - - - - T T T - - - - T T')
+  const r = p(flat)
+  assert.deepEqual(r.errors, [])
+  assert.equal(r.shifts.length, 10)
+  assert.deepEqual(r.shifts[0], { d: '2026-12-01', s: 1140, e: 1350, n: 'Večer' })
+  assert.equal(
+    restoreLines('R = 6-14 Ranní N=22-6 Po 21.12. R 23.12. - 27.12. N 29.12., 30.12. 6-10 + 18-22 24.12. volno 12/2026: R - N'),
+    'R = 6-14 Ranní\nN=22-6\nPo 21.12. R\n23.12. - 27.12. N\n29.12., 30.12. 6-10 + 18-22\n24.12. volno\n12/2026: R - N',
+  )
+  assert.equal(restoreLines('a\n# b rok 2026'), 'a\n# b rok 2026') // real line breaks are kept as they are
 })
