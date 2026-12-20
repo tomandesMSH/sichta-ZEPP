@@ -9,7 +9,7 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
 import { parse } from '../shared/sichta.js'
 import { parseIcs } from '../shared/ics.js'
-import { mergeShifts, inRange } from '../shared/shifts.js'
+import { mergeShifts, inRange, countText } from '../shared/shifts.js'
 import { isoDate, addDays } from '../shared/dates.js'
 
 const ICS_MAX_AGE = 15 * 60 * 1000
@@ -92,7 +92,7 @@ AppSideService(
           const shifts = parseIcs(body, { from, to, filter })
           this.setJson('icsCache', {
             ok: true, url, filter, fetchedAt: Date.now(), time: timeLabel(), shifts,
-            text: 'Načteno ' + shifts.length + ' událostí',
+            text: 'Načteno: ' + countText(shifts.length, 'událost', 'události', 'událostí'),
           })
           return shifts
         })
@@ -121,7 +121,7 @@ AppSideService(
       this.setJson('status', {
         ok: true,
         time: timeLabel(),
-        text: 'Hodinky synchronizovány: ' + shifts.length + ' směn',
+        text: 'Hodinky synchronizovány: ' + countText(shifts.length, 'směna', 'směny', 'směn'),
       })
       return { shifts, from, to, syncedAt: Date.now() }
     },

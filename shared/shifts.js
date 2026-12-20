@@ -69,8 +69,13 @@ export function hoursText(minutes) {
   return String(h).replace('.', ',') + ' h'
 }
 
-function plural(n, one, few, many) {
+export function plural(n, one, few, many) {
   return n === 1 ? one : n >= 2 && n <= 4 ? few : many
+}
+
+/** 1 směna, 3 směny, 5 směn */
+export function countText(n, one, few, many) {
+  return n + ' ' + plural(n, one, few, many)
 }
 
 /** Countdown text: 'Za 45 min', 'Za 2 h 15 min', 'Za 1 den 3 h', 'Za 5 dní'. */

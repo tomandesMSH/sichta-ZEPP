@@ -213,6 +213,7 @@ function initialText() {
 // ---- live preview ----
 const WD = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const count = (n) => n + ' ' + (n === 1 ? 'směna' : n >= 2 && n <= 4 ? 'směny' : 'směn')
 const hours = (m) => String(Math.round(m / 6) / 10).replace('.', ',') + ' h'
 
 function renderCalendar(shifts) {
@@ -231,12 +232,16 @@ function renderCalendar(shifts) {
       const iso = ym + '-' + (d < 10 ? '0' : '') + d
       const list = byDay[iso] || []
       cells += `<div class="day${iso === today ? ' today' : ''}"><span class="num">${d}</span>` +
-        list.map((s) => `<span class="sh${s.a ? ' allday' : s.e > 1440 ? ' night' : ''}" title="${esc(span(s) + (s.n ? ' · ' + s.n : ''))}">${esc(span(s))}</span>`).join('') +
+        list.map((s) => `<span class="sh${s.a ? ' allday' : s.e > 1440 ? ' night' : ''}" title="${esc(span(s) + (s.n ? ' · ' + s.n : ''))}">${esc(short(s))}</span>`).join('') +
         '</div>'
     }
-    return `<div class="month"><h3>${esc(monthName(new Date(y, m - 1, 1)))}<span>${shifts.filter((s) => s.d.startsWith(ym)).length} směn · ${hours(total)}</span></h3><div class="cal">${cells}</div></div>`
+    return `<div class="month"><h3>${esc(monthName(new Date(y, m - 1, 1)))}<span>${count(shifts.filter((s) => s.d.startsWith(ym)).length)} · ${hours(total)}</span></h3><div class="cal">${cells}</div></div>`
   }).join('')
 }
+
+// '6-14', '6:30-15' for the small calendar cells
+const sh = (m) => { m %= 1440; return Math.floor(m / 60) + (m % 60 ? ':' + String(m % 60).padStart(2, '0') : '') }
+const short = (s) => (s.a ? 'celý den' : sh(s.s) + '-' + sh(s.e))
 
 let parsed = { shifts: [], errors: [] }
 function update() {
@@ -245,7 +250,7 @@ function update() {
   parsed = parse(text)
   const total = parsed.shifts.reduce((a, s) => a + (s.a ? 0 : s.e - s.s), 0)
   $('summary').textContent = parsed.shifts.length
-    ? `Rozpoznáno ${parsed.shifts.length} směn, ${hours(total)}.`
+    ? `Rozpoznáno: ${count(parsed.shifts.length)}, ${hours(total)}.`
     : 'Zatím žádná směna.'
   $('errors').innerHTML = parsed.errors.map((e) =>
     `<li data-line="${e.line}">Řádek ${e.line}: ${esc(e.msg)}<br><code>${esc(e.text)}</code></li>`).join('')
@@ -312,7 +317,7 @@ $('photo').addEventListener('change', async (ev) => {
 })
 
 // Heuristic: keep lines that contain a date and a time range, comment out the rest.
-export function guessFromText(raw) {
+function guessFromText(raw) {
   const DATE = /(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})?/
   const TIME = /(\d{1,2}(?:[:.]\d{2})?)\s*[-–—]\s*(\d{1,2}(?:[:.]\d{2})?)/
   const out = ['# Převedeno ze skenu – zkontrolujte řádky s #?']

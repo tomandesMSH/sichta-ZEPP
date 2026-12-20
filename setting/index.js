@@ -9,7 +9,7 @@
 // Writing to settingsStorage re-renders the page.
 import { parse, parseDate, parseTime } from '../shared/sichta.js'
 import { isoDate, span } from '../shared/dates.js'
-import { WEEKDAYS, dm, hoursText, minutesOf } from '../shared/shifts.js'
+import { WEEKDAYS, dm, hoursText, minutesOf, countText } from '../shared/shifts.js'
 
 const C = {
   ink: '#1c1b1f',
@@ -258,7 +258,7 @@ AppSettingsPage({
             scriptLines.slice(0, 40).map((l) => View({}, [Text({ style: { fontSize: '12px', lineHeight: '18px', fontFamily: 'monospace', color: C.ink } }, [l])]))
               .concat(scriptLines.length > 40 ? [line('… a dalších ' + (scriptLines.length - 40) + ' řádků', { fontSize: '12px' })] : []))
         : null,
-      script ? line('Rozpoznáno ' + parsed.shifts.length + ' směn, ' + hoursText(parsed.shifts.reduce((a, s) => a + minutesOf(s), 0)) + '.', { color: C.ok, marginTop: '8px' }) : null,
+      script ? line('Rozpoznáno: ' + countText(parsed.shifts.length, 'směna', 'směny', 'směn') + ', ' + hoursText(parsed.shifts.reduce((a, s) => a + minutesOf(s), 0)) + '.', { color: C.ok, marginTop: '8px' }) : null,
       ...parsed.errors.slice(0, 10).map((e) => line('Řádek ' + e.line + ': ' + e.msg + '  [' + e.text + ']', { color: C.err, fontSize: '13px' })),
       preview.length
         ? View({ style: { marginTop: '8px' } }, preview.map((s) => line(dayLabel(s.d) + '  ' + span(s) + (s.n ? ' · ' + s.n : ''), { color: C.ink, fontSize: '13px', marginTop: '0' })))

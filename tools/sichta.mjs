@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { parse } from '../shared/sichta.js'
 import { toIcs } from '../shared/ics.js'
 import { span, fromIso } from '../shared/dates.js'
-import { WEEKDAYS, hoursText, minutesOf } from '../shared/shifts.js'
+import { WEEKDAYS, hoursText, minutesOf, countText } from '../shared/shifts.js'
 
 const args = process.argv.slice(2)
 const file = args.find((a) => !a.startsWith('--') && !/^\d{4}-\d{2}-\d{2}$/.test(a))
@@ -36,7 +36,7 @@ else {
     console.log('  ' + dow + ' ' + s.d.slice(8) + '.  ' + span(s).padEnd(12) + hoursText(minutesOf(s)).padStart(7) + (s.n ? '  ' + s.n : ''))
   }
   flush()
-  console.log(shifts.length + ' směn, ' + errors.length + ' chyb')
+  console.log(countText(shifts.length, 'směna', 'směny', 'směn') + ', ' + countText(errors.length, 'chyba', 'chyby', 'chyb'))
 }
 for (const e of errors) console.error('Řádek ' + e.line + ': ' + e.msg + '\n    ' + e.text)
 process.exit(errors.length ? 1 : 0)
