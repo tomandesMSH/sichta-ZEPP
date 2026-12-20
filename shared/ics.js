@@ -229,3 +229,28 @@ export function parseIcs(text, opts) {
   return shifts
 }
 
+const pad2 = (n) => (n < 10 ? '0' + n : '' + n)
+
+function icsLocal(iso, minutes) {
+  const d = fromIso(iso)
+  d.setMinutes(minutes)
+  return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + pad2(d.getMinutes()) + '00'
+}
+
+function icsText(s) {
+  return String(s).replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n')
+}
+
+/** Shifts -> .ics text (floating local times, so it imports at the same wall-clock time). */
+export function toIcs(shifts, name) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sichta//CS', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:' + icsText(name || 'Směny')]
+  shifts.forEach((s, i) => {
+    out.push('BEGIN:VEVENT', 'UID:' + s.d + '-' + s.s + '-' + i + '@sichta', 'DTSTAMP:' + stamp)
+    if (s.a) out.push('DTSTART;VALUE=DATE:' + s.d.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + addDays(s.d, 1).replace(/-/g, ''))
+    else out.push('DTSTART:' + icsLocal(s.d, s.s), 'DTEND:' + icsLocal(s.d, s.e))
+    out.push('SUMMARY:' + icsText(s.n || 'Směna'), 'END:VEVENT')
+  })
+  out.push('END:VCALENDAR')
+  return out.join('\r\n') + '\r\n'
+}
