@@ -7,6 +7,7 @@ jednoduchém **jazyce Šichta**, do kterého jde přepsat i papírový rozpis (r
 skenem na přiložené webové stránce).
 
 Aplikace (hodinky i nastavení v telefonu) je česky a funguje na kulatých i čtvercových displejích.
+Interaktivní ukázka a návod: `docs/index.html` (GitHub Pages ze složky `/docs`).
 
 | Kulatý displej | Čtvercový displej |
 | --- | --- |
@@ -22,7 +23,8 @@ shared/sichta.js    Parser jazyka Šichta (čisté funkce, testované)
 shared/ics.js       Čtení a export iCal (.ics)
 shared/shifts.js    Výpočty: další směna, hodiny, české popisky („Zítra“, „Za 2 h 15 min“)
 shared/dates.js     Práce s daty bez časových pásem (YYYY-MM-DD + minuty od půlnoci)
-docs/index.html     Webový pomocník: sken/AI prompt › editor s kontrolou a kalendářem › export
+docs/index.html     Web pro GitHub Pages: interaktivní ukázka hodinek, jak to funguje, instalace
+docs/rozpis.html    Webový pomocník: sken/AI prompt › editor s kontrolou a kalendářem › export
 SICHTA.md           Popis jazyka Šichta + prompt pro AI
 examples/           Ukázkový rozpis
 tools/              sichta.mjs (kontrola souboru), make-icon.mjs, sync-docs.mjs
@@ -86,9 +88,9 @@ npm run sichta -- examples/rozpis.sichta --ics > smeny.ics
 
 ### Z papíru do hodinek
 
-Webový pomocník je v `docs/index.html` (běží jen v prohlížeči, nic neodesílá). Spustíte ho
-přes GitHub Pages (Settings › Pages › složka `/docs`) nebo lokálně: `npx serve docs`
-(otevřením souboru přímo z disku nefungují ES moduly).
+Webový pomocník je v `docs/rozpis.html` (běží jen v prohlížeči, nic neodesílá). Spustíte ho
+přes GitHub Pages (Settings › Pages › složka `/docs`, odkaz je i na úvodní stránce) nebo lokálně:
+`npx serve docs` (otevřením souboru přímo z disku nefungují ES moduly).
 
 1. **Sken:**
    - **AI (doporučeno):** vyfoťte rozpis, napište své jméno, klikněte na *Zkopírovat prompt*
@@ -133,8 +135,8 @@ npm test
 5. Otevřete Šichtu na hodinkách.
 
 `zeus build` vytvoří balíček `.zab` ve složce `dist/`. Po změně `shared/*.js` spusťte
-`npm run docs` (zkopíruje parser do `docs/lib/`; test hlídá, že kopie sedí). Ikonu
-vygeneruje `npm run icon`.
+`npm run docs` (zkopíruje sdílený kód do `docs/lib/`; test hlídá, že kopie sedí). Ikonu
+aplikace i favicony webu vygeneruje `npm run icon`.
 
 ## Poznámky a omezení
 

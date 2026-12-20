@@ -3,365 +3,431 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Šichta: rozpis směn z papíru na hodinky</title>
-<meta name="description" content="Převeďte papírový rozpis směn do jazyka Šichta, zkontrolujte ho v kalendáři a pošlete do hodinek Zepp OS.">
+<title>Šichta: pracovní směny na hodinkách Zepp OS</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="Mini-aplikace pro Zepp OS: další směna velkým písmem, odpočet, hodiny za týden a měsíc a příštích 7 dní. Směny ručně, z kalendáře iCal nebo z papíru přes jazyk Šichta.">
 <style>
   :root {
-    --bg: #f6f5f8; --card: #ffffff; --ink: #1c1b1f; --muted: #67646d; --line: #e4e1e8;
-    --soft: #f1eff4; --accent: #e8590c; --accent-ink: #c2410c; --ok: #2b8a3e; --err: #c92a2a;
-    --shift: #fff0e6; --shift-ink: #9a3412; --night: #e7e5ff; --night-ink: #3730a3;
+    --bg: #f6f5f8;
+    --card: #ffffff;
+    --ink: #1c1b1f;
+    --muted: #67646d;
+    --line: #e4e1e8;
+    --accent: #e8590c;
+    --accent-ink: #c2410c;
+    --err: #c92a2a;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141316; --card: #1e1d21; --ink: #f2f0f5; --muted: #a29fa8; --line: #34323a;
-      --soft: #29272e; --accent-ink: #ff922b; --ok: #69db7c; --err: #ff6b6b;
-      --shift: #3a2414; --shift-ink: #ffc078; --night: #26244a; --night-ink: #b4b0ff;
+      --bg: #141316;
+      --card: #1e1d21;
+      --ink: #f2f0f5;
+      --muted: #a29fa8;
+      --line: #34323a;
+      --accent: #f76707;
+      --accent-ink: #ff922b;
+      --err: #ff6b6b;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1100px; margin: 0 auto; padding: 40px 20px 72px; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 72px; }
   a { color: var(--accent-ink); }
-  h1 { font-size: 38px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
-  h2 { font-size: 20px; margin: 0 0 6px; }
-  .lead { margin: 0; color: var(--muted); font-size: 18px; max-width: 680px; }
-  .step { display: inline-block; background: var(--accent); color: #fff; border-radius: 999px; width: 26px; height: 26px; text-align: center; font-weight: 700; font-size: 14px; line-height: 26px; margin-right: 8px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-  .muted { color: var(--muted); font-size: 14px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
-  .work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; margin-top: 12px; align-items: start; }
-  section { margin-top: 36px; }
-  button, .btn { font: inherit; font-size: 14px; border: 0; border-radius: 9px; padding: 9px 14px; background: var(--soft); color: var(--ink); cursor: pointer; }
-  button.primary, .btn.primary { background: var(--accent); color: #fff; }
-  button:disabled { opacity: .5; cursor: default; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
-  input[type=text] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); min-width: 0; }
-  textarea { width: 100%; font: 14px/1.6 var(--mono); padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); resize: vertical; }
-  #editor { min-height: 420px; }
-  #ocrText { min-height: 140px; margin-top: 10px; }
-  .errors { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; }
-  .errors li { color: var(--err); padding: 4px 0; cursor: pointer; }
-  .errors code { font-family: var(--mono); color: var(--muted); }
-  .summary { font-size: 14px; margin-top: 10px; color: var(--ok); }
-  .month { margin-bottom: 18px; }
-  .month h3 { font-size: 15px; margin: 0 0 6px; display: flex; justify-content: space-between; }
-  .month h3 span { color: var(--muted); font-weight: 400; }
-  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-  .cal .dow { font-size: 12px; color: var(--muted); text-align: center; }
-  .cal .day { min-height: 54px; border-radius: 7px; background: var(--soft); padding: 3px 4px; font-size: 11px; line-height: 1.25; overflow: hidden; }
-  .cal .day.empty { background: transparent; }
-  .cal .day.today { outline: 2px solid var(--accent); }
-  .cal .num { font-weight: 700; font-size: 12px; color: var(--muted); }
-  .cal .sh { display: block; margin-top: 2px; border-radius: 4px; padding: 1px 3px; background: var(--shift); color: var(--shift-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cal .sh.night { background: var(--night); color: var(--night-ink); }
-  .cal .sh.allday { background: transparent; color: var(--muted); padding: 0; }
-  pre.cheat { background: var(--soft); border-radius: 10px; padding: 14px; font: 13px/1.6 var(--mono); overflow-x: auto; margin: 10px 0 0; }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: 1; }
-  progress { width: 100%; margin-top: 10px; }
-  @media (max-width: 820px) { .grid2, .work { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+  header h1 { font-size: 40px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 18px; max-width: 620px; }
+  header .links { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 20px; font-size: 15px; }
+
+  h2 { font-size: 22px; margin: 64px 0 16px; }
+
+  /* Preview */
+  .preview { display: grid; grid-template-columns: 1fr 320px; gap: 32px; margin-top: 40px; align-items: start; }
+  .stage { display: flex; gap: 40px; justify-content: center; align-items: flex-end; flex-wrap: wrap; padding: 32px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+  .device { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; }
+  .device figcaption { font-size: 13px; color: var(--muted); }
+  .bezel { background: #2b2b2b; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .bezel.square { border-radius: 54px; }
+  .bezel.round { border-radius: 50%; padding: 18px; }
+  .clip { overflow: hidden; }
+  .clip.square { border-radius: 30px; }
+  .clip.round { border-radius: 50%; }
+  .screen { position: relative; overflow-x: hidden; overflow-y: auto; background: #000; transform-origin: top left; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .content { position: relative; }
+  .w { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; color: #fff; line-height: 1.15; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .w > span { overflow: hidden; text-overflow: ellipsis; }
+  .w.left { justify-content: flex-start; }
+  .w.right { justify-content: flex-end; }
+  .w.wrap { white-space: normal; text-align: center; }
+  .r { position: absolute; }
+  .btn { position: absolute; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; border: 0; font-family: inherit; padding: 0; }
+  .stage-hint { width: 100%; text-align: center; font-size: 13px; color: var(--muted); margin: -12px 0 0; }
+
+  .controls { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .controls h3 { margin: 0 0 4px; font-size: 15px; }
+  .controls .hint { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .field { margin-bottom: 16px; }
+  .field label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .field label span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, textarea { width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  textarea { font: 13px/1.5 var(--mono); min-height: 150px; resize: vertical; }
+  .errors { margin: 6px 0 0; font-size: 12px; color: var(--err); }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+
+  /* Info sections */
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .lang { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  ol.steps { padding-left: 22px; margin: 0; }
+  ol.steps li { margin-bottom: 14px; }
+  ol.steps li p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  pre { font-family: var(--mono); font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 8px 0 0; }
+  .cta { display: inline-block; margin-top: 14px; background: var(--accent); color: #fff; text-decoration: none; padding: 9px 16px; border-radius: 9px; font-size: 15px; }
+  footer { margin-top: 72px; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .preview, .lang { grid-template-columns: 1fr; }
+    .cols { grid-template-columns: 1fr; }
+    header h1 { font-size: 32px; }
+  }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Šichta</h1>
-    <p class="lead">Rozpis směn z papíru na hodinky Zepp OS. Papír přepíšete do jednoduchého jazyka Šichta
-      (ručně, přes AI nebo skenem tady v prohlížeči), zkontrolujete v kalendáři a vložíte do aplikace Zepp.</p>
-    <p class="muted">Všechno běží jen ve vašem prohlížeči, nic se neodesílá. <a href="https://github.com/tomandesMSH/sichta-ZEPP/blob/main/SICHTA.md">Popis jazyka</a></p>
+    <p>Pracovní směny na hodinkách Zepp OS. Další směna velkým písmem s odpočtem, odpracované hodiny
+      za týden a měsíc a příštích 7 dní. Směny zadáte ručně, z kalendáře iCal, nebo přepíšete papírový
+      rozpis do jednoduchého jazyka Šichta.</p>
+    <div class="links">
+      <a href="https://github.com/tomandesMSH/sichta-ZEPP">Zdrojový kód na GitHubu</a>
+      <a href="rozpis.html">Rozpis z papíru</a>
+      <a href="#instalace">Instalace</a>
+    </div>
   </header>
 
-  <section>
-    <h2><span class="step">1</span>Naskenujte papír</h2>
-    <div class="grid2">
-      <div class="card">
-        <strong>Pomocí AI (nejpřesnější)</strong>
-        <p class="muted">Vyfoťte rozpis, pošlete fotku do Claude, ChatGPT nebo Gemini a vložte k ní připravený prompt.
-          AI pochopí i tabulky se jmény a legendou. Odpověď vložte do editoru níže.</p>
-        <div class="row">
-          <input type="text" id="name" placeholder="Vaše jméno v rozpisu" style="flex:1">
-          <button class="primary" id="copyPrompt">Zkopírovat prompt</button>
-        </div>
+  <section class="preview" aria-label="Interaktivní ukázka">
+    <div class="stage" id="stage"></div>
+
+    <form class="controls" id="controls" onsubmit="return false">
+      <h3>Vyzkoušejte</h3>
+      <p class="hint">Upravte rozpis nebo posuňte čas a sledujte, jak se hodinky změní. Obrazovka hodinek se dá posouvat.</p>
+
+      <div class="field">
+        <label for="script">Rozpis (jazyk Šichta)</label>
+        <textarea id="script" spellcheck="false"></textarea>
+        <div class="errors" id="errors"></div>
       </div>
-      <div class="card">
-        <strong>Přímo tady (rozpoznání textu)</strong>
-        <p class="muted">Funguje na rozpisy ve tvaru „datum čas“ na řádek. Tabulky raději přes AI.
-          Při prvním použití se stáhne Tesseract.js (~10 MB) s češtinou.</p>
-        <div class="row">
-          <label class="btn primary" for="photo">Vybrat / vyfotit</label>
-          <input type="file" id="photo" accept="image/*" capture="environment" hidden>
-          <button id="ocrConvert" disabled>Převést do editoru</button>
-        </div>
-        <progress id="ocrProgress" max="1" value="0" hidden></progress>
-        <textarea id="ocrText" placeholder="Rozpoznaný text se objeví tady. Můžete ho opravit." hidden></textarea>
+      <div class="field">
+        <label for="time">Čas na hodinkách <span id="timeOut"></span></label>
+        <input type="range" id="time" min="0" max="288" value="0">
       </div>
-    </div>
+      <hr>
+      <div class="field">
+        <label for="state">Stav</label>
+        <select id="state">
+          <option value="ok">Synchronizováno</option>
+          <option value="syncing">Synchronizuji</option>
+          <option value="phone">Telefon nedostupný</option>
+          <option value="empty">Žádné směny</option>
+        </select>
+      </div>
+    </form>
   </section>
 
-  <section>
-    <h2><span class="step">2</span>Zkontrolujte rozpis</h2>
-    <div class="work">
-      <div class="card">
-        <textarea id="editor" spellcheck="false"></textarea>
-        <div id="summary" class="summary"></div>
-        <ul id="errors" class="errors"></ul>
-      </div>
-      <div class="card" id="calendar"></div>
-    </div>
-  </section>
-
-  <section>
-    <h2><span class="step">3</span>Pošlete do hodinek</h2>
+  <h2>Jak to funguje</h2>
+  <div class="cols">
     <div class="card">
-      <p class="muted" style="margin-top:0">V telefonu otevřete aplikaci Zepp › Profil › vaše hodinky › Nastavení aplikací › <b>Šichta</b> ›
-        <b>Rozpis v jazyce Šichta</b> a vložte zkopírovaný text. Pak otevřete Šichtu na hodinkách.</p>
-      <div class="row">
-        <button class="primary" id="copyZepp">Kopírovat pro Zepp</button>
-        <button id="dlSichta">Stáhnout .sichta</button>
-        <button id="dlIcs">Stáhnout .ics (kalendář)</button>
-        <button id="share">Odkaz pro telefon</button>
-      </div>
-      <p class="muted">„Kopírovat pro Zepp“ spojí řádky středníkem, takže je jedno, jestli pole v aplikaci Zepp zachová konce řádků.</p>
+      <h3>Hodinky</h3>
+      <p>Při otevření se směny stáhnou z telefonu a uloží do hodinek, takže fungují i offline. Odpočet, hodiny a seznam dní hodinky počítají samy. Stažením dolů nebo tlačítkem Obnovit se synchronizují znovu.</p>
     </div>
-  </section>
-
-  <section>
-    <h2>Tahák</h2>
     <div class="card">
-<pre class="cheat"># komentář
-rok 2026                     výchozí rok pro data bez roku
-R = 6-14 Ranní               zkratka směny (+ poznámka)
-N = 22-6 Noční               konec dřív než začátek = přes půlnoc
-V = volno                    zkratka pro volno
-21.12. R                     jeden den
-22.12. 6:30-15:00 sklad      čas + poznámka
-23.12.-27.12. N              rozsah
-29.12., 30.12. 6-10 + 18-22  výčet, dvě směny v jednom dni
-24.12. volno                 ten den nic (přepíše dřívější řádky)
-prosinec: R R O - - N N      n-tá položka = n-tý den měsíce
-21.12.: R O - N              položky po sobě od daného dne</pre>
+      <h3>Telefon</h3>
+      <p>V nastavení aplikace v Zeppu přidáte, upravíte a smažete směny, vložíte rozpis Šichta nebo adresu kalendáře <code>.ics</code> (třeba sdílený Google Kalendář). Telefon všechno sloučí a pošle do hodinek.</p>
     </div>
-  </section>
+    <div class="card">
+      <h3>Soukromé</h3>
+      <p>Žádný server ani analytika. Data jsou jen v aplikaci Zepp a v hodinkách. Kalendář stahuje jen telefon a rozpis z papíru se zpracuje jen ve vašem prohlížeči nebo v AI, kterou si sami vyberete.</p>
+    </div>
+  </div>
+
+  <h2>Jazyk Šichta</h2>
+  <div class="lang">
+    <div>
+      <p style="margin:0;color:var(--muted)">Jeden údaj na řádek. Zkratky směn nadefinujete podle legendy na papíře,
+        celý měsíc zapíšete jedním řádkem a jednotlivé dny pak opravíte. Pozdější řádek pro stejný den nahradí dřívější.
+        Chybné řádky se přeskočí a nahlásí česky s číslem řádku.</p>
+      <p style="color:var(--muted)">Papírový rozpis vyfoťte a přepište pomocí AI (prompt je připravený) nebo skenem přímo
+        v prohlížeči, zkontrolujte v kalendáři a zkopírujte do aplikace Zepp.</p>
+      <a class="cta" href="rozpis.html">Převést rozpis z papíru</a>
+    </div>
+<pre># komentář
+R = 6-14 Ranní
+O = 14-22 Odpolední
+N = 22-6 Noční         # přes půlnoc
+V = volno
+
+prosinec: R R O O V V N N N V V R R R
+24.12. volno
+31.12. 6-12 zkrácená
+5.1.-9.1. R
+12.1., 14.1. 7:30-16:00 školení</pre>
+  </div>
+
+  <h2 id="instalace">Instalace</h2>
+  <ol class="steps">
+    <li>
+      <strong>Nainstalujte nástroje</strong> (Node.js 18 nebo novější)
+      <pre>npm i -g @zeppos/zeus-cli
+git clone https://github.com/tomandesMSH/sichta-ZEPP
+cd sichta-ZEPP
+npm install</pre>
+    </li>
+    <li>
+      <strong>Nastavte App ID</strong>
+      <p>Vytvořte aplikaci v <a href="https://console.zepp.com/">Zepp developer console</a> a její App ID zapište do <code>app.json</code> (<code>app.appId</code>).</p>
+    </li>
+    <li>
+      <strong>Zapněte režim vývojáře</strong>
+      <p>Aplikace Zepp → Profil → Nastavení → O aplikaci, 7× klepněte na logo Zepp.</p>
+    </li>
+    <li>
+      <strong>Nahrajte do hodinek</strong>
+      <pre>zeus login
+zeus preview</pre>
+      <p>Vyberte hodinky a naskenujte QR kód v aplikaci Zepp → Profil → Nastavení → Režim vývojáře → Skenovat.</p>
+    </li>
+    <li>
+      <strong>Přidejte směny</strong>
+      <p>Aplikace Zepp → Profil → vaše hodinky → Nastavení aplikací → Šichta. Přidejte směnu, vložte rozpis nebo adresu kalendáře (Google Kalendář: nastavení kalendáře → Integrace kalendáře → Tajná adresa ve formátu iCal). Pak otevřete Šichtu na hodinkách.</p>
+    </li>
+  </ol>
+
+  <footer>
+    Neoficiální projekt, bez vazby na Zepp Health. Ukázka nahoře kreslí stejné rozvržení jako aplikace v hodinkách.
+  </footer>
 </main>
-<div class="toast" id="toast"></div>
 
 <script type="module">
 import { parse } from './lib/sichta.js'
-import { toIcs } from './lib/ics.js'
-import { isoDate, span, daysInMonth, fromIso } from './lib/dates.js'
-import { PROMPT } from './lib/prompt.js'
+import { isoDate, addDays, weekStart } from './lib/dates.js'
+import { headline, totals, hoursText, upcomingDays, span } from './lib/shifts.js'
 
 const $ = (id) => document.getElementById(id)
-const editor = $('editor')
-const STORE = 'sichta-text'
-const EXAMPLE = `# Příklad: smažte a vložte svůj rozpis
-R = 6-14 Ranní
-O = 14-22 Odpolední
-N = 22-6 Noční
-V = volno
 
-${monthName(new Date())}: R R O O V V N N N V V R R R O O V V N N N V V R R - - O O O N
-`
+const DEVICES = [
+  { name: 'Amazfit Bip 6 · 390×450', w: 390, h: 450, round: false, display: 250 },
+  { name: 'Kulatý · 480×480', w: 480, h: 480, round: true, display: 250 },
+]
 
-function monthName(d) {
-  return ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'][d.getMonth()] + ' ' + d.getFullYear()
-}
+// Same colours as utils/ui.js on the watch.
+const C = { bg: '#000000', card: '#1c1c1e', line: '#2c2c2e', text: '#ffffff', dim: '#8e8e93', accent: '#ff922b', work: '#69db7c', err: '#ff6b5a' }
 
-function toast(msg) {
-  const t = $('toast')
-  t.textContent = msg
-  t.classList.add('show')
-  clearTimeout(toast.t)
-  toast.t = setTimeout(() => t.classList.remove('show'), 2200)
-}
+const dm = (iso) => Number(iso.slice(8)) + '.' + Number(iso.slice(5, 7)) + '.'
 
-async function copy(text, msg) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch (e) {
-    const ta = document.createElement('textarea')
-    ta.value = text
-    document.body.appendChild(ta)
-    ta.select()
-    document.execCommand('copy')
-    ta.remove()
-  }
-  toast(msg)
-}
-
-function download(name, text, type) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type }))
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
-
-// ---- share link: text in the URL hash ----
-const b64 = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))
-
-function initialText() {
-  const m = location.hash.match(/^#t=(.+)$/)
-  if (m) {
-    try { return unb64(m[1]) } catch (e) { /* ignore */ }
-  }
-  return localStorage.getItem(STORE) || EXAMPLE
-}
-
-// ---- live preview ----
-const WD = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-const count = (n) => n + ' ' + (n === 1 ? 'směna' : n >= 2 && n <= 4 ? 'směny' : 'směn')
-const hours = (m) => String(Math.round(m / 6) / 10).replace('.', ',') + ' h'
-
-function renderCalendar(shifts) {
+// Example roster around today, so the preview always has something to show.
+function example() {
   const today = isoDate(new Date())
-  const byDay = {}
-  for (const s of shifts) (byDay[s.d] = byDay[s.d] || []).push(s)
-  const months = [...new Set(shifts.map((s) => s.d.slice(0, 7)))].sort().slice(0, 12)
-  if (!months.length) return '<p class="muted">Tady se ukáže kalendář rozpoznaných směn.</p>'
-  return months.map((ym) => {
-    const [y, m] = ym.split('-').map(Number)
-    const first = (new Date(y, m - 1, 1).getDay() + 6) % 7
-    const total = shifts.filter((s) => s.d.startsWith(ym)).reduce((a, s) => a + (s.a ? 0 : s.e - s.s), 0)
-    let cells = WD.map((d) => `<div class="dow">${d}</div>`).join('')
-    for (let i = 0; i < first; i++) cells += '<div class="day empty"></div>'
-    for (let d = 1; d <= daysInMonth(y, m); d++) {
-      const iso = ym + '-' + (d < 10 ? '0' : '') + d
-      const list = byDay[iso] || []
-      cells += `<div class="day${iso === today ? ' today' : ''}"><span class="num">${d}</span>` +
-        list.map((s) => `<span class="sh${s.a ? ' allday' : s.e > 1440 ? ' night' : ''}" title="${esc(span(s) + (s.n ? ' · ' + s.n : ''))}">${esc(short(s))}</span>`).join('') +
-        '</div>'
-    }
-    return `<div class="month"><h3>${esc(monthName(new Date(y, m - 1, 1)))}<span>${count(shifts.filter((s) => s.d.startsWith(ym)).length)} · ${hours(total)}</span></h3><div class="cal">${cells}</div></div>`
-  }).join('')
+  const mon = weekStart(today)
+  return [
+    'R = 6-14 Ranní',
+    'O = 14-22 Odpolední',
+    'N = 22-6 Noční',
+    'V = volno',
+    '',
+    dm(mon) + ': R R O O V V N N N V V R R R',
+    dm(addDays(mon, 9)) + ' 7:30-16:00 školení',
+  ].join('\n')
 }
 
-// '6-14', '6:30-15' for the small calendar cells
-const sh = (m) => { m %= 1440; return Math.floor(m / 60) + (m % 60 ? ':' + String(m % 60).padStart(2, '0') : '') }
-const short = (s) => (s.a ? 'celý den' : sh(s.s) + '-' + sh(s.e))
-
-let parsed = { shifts: [], errors: [] }
-function update() {
-  const text = editor.value
-  localStorage.setItem(STORE, text)
-  parsed = parse(text)
-  const total = parsed.shifts.reduce((a, s) => a + (s.a ? 0 : s.e - s.s), 0)
-  $('summary').textContent = parsed.shifts.length
-    ? `Rozpoznáno: ${count(parsed.shifts.length)}, ${hours(total)}.`
-    : 'Zatím žádná směna.'
-  $('errors').innerHTML = parsed.errors.map((e) =>
-    `<li data-line="${e.line}">Řádek ${e.line}: ${esc(e.msg)}<br><code>${esc(e.text)}</code></li>`).join('')
-  $('calendar').innerHTML = renderCalendar(parsed.shifts)
+// ---- tiny widget layer (positions in watch pixels) ----
+function box(parent, cls, b, style = {}, text) {
+  const e = document.createElement('div')
+  e.className = cls
+  Object.assign(e.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }, style)
+  if (text != null) {
+    const span = document.createElement('span')
+    span.textContent = text
+    e.appendChild(span)
+  }
+  parent.appendChild(e)
+  return e
 }
+const label = (p, b, size, text, color = C.text, cls = '') => box(p, 'w ' + cls, b, { fontSize: size + 'px', color }, text)
+const rect = (p, b, color, radius = 0) => box(p, 'r', b, { background: color, borderRadius: radius + 'px' })
 
-// Click an error: select that line in the editor.
-$('errors').addEventListener('click', (ev) => {
-  const li = ev.target.closest('li')
-  if (!li) return
-  const n = Number(li.dataset.line)
-  const lines = editor.value.split('\n')
-  const start = lines.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0)
-  editor.focus()
-  editor.setSelectionRange(start, start + (lines[n - 1] || '').length)
-})
+// Mirrors page/index.js: designed for 480 px and scaled, narrower column on round screens.
+function drawHome(root, dev, st) {
+  const S = dev.w / 480
+  const px = (n) => Math.round(n * S)
+  const X = Math.round(dev.round ? dev.w * 0.12 : dev.w * 0.06)
+  const CW = dev.w - 2 * X
+  const TOP = dev.round ? Math.round(dev.h * 0.13) : px(24)
+  const BOTTOM_PAD = dev.round ? Math.round(dev.h * 0.2) : px(30)
+  const list = st.state === 'empty' ? [] : st.shifts
+  const now = st.now
+  const today = isoDate(new Date(now))
+  const hd = headline(list, now)
+  const center = (y, h) => ({ x: X, y, w: CW, h })
+  let y = TOP
 
-let timer
-editor.addEventListener('input', () => {
-  clearTimeout(timer)
-  timer = setTimeout(update, 150)
-})
+  label(root, center(y, px(44)), px(34), hd.day, hd.ongoing ? C.work : C.accent)
+  y += px(46)
+  if (hd.time) {
+    label(root, center(y, px(76)), px(66), hd.time)
+    y += px(78)
+  }
+  label(root, center(y, px(40)), px(30), hd.rel, C.dim)
+  y += px(42)
+  if (hd.note) {
+    label(root, center(y, px(34)), px(24), hd.note, C.dim)
+    y += px(36)
+  }
+  y += px(18)
 
-// ---- step 1: AI prompt ----
-$('copyPrompt').addEventListener('click', () => {
-  const name = $('name').value.trim()
-  copy(PROMPT.replace('[DOPLŇTE JMÉNO]', name || '[DOPLŇTE JMÉNO]'), 'Prompt zkopírován. Vložte ho do AI spolu s fotkou.')
-})
-
-// ---- step 1: OCR in the browser ----
-let tesseract = null
-function loadTesseract() {
-  if (tesseract) return tesseract
-  tesseract = new Promise((resolve, reject) => {
-    const s = document.createElement('script')
-    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
-    s.onload = () => resolve(window.Tesseract)
-    s.onerror = () => { tesseract = null; reject(new Error('Tesseract.js se nepodařilo načíst')) }
-    document.head.appendChild(s)
+  const t = totals(list, today)
+  const gap = px(12)
+  const boxW = Math.floor((CW - gap) / 2)
+  const boxH = px(96)
+  ;[['Tento týden', t.week], ['Tento měsíc', t.month]].forEach(([name, mins], i) => {
+    const bx = X + i * (boxW + gap)
+    rect(root, { x: bx, y, w: boxW, h: boxH }, C.card, px(20))
+    label(root, { x: bx, y: y + px(8), w: boxW, h: px(48) }, px(38), hoursText(mins))
+    label(root, { x: bx, y: y + px(56), w: boxW, h: px(30) }, px(20), name, C.dim)
   })
-  return tesseract
-}
+  y += boxH + px(24)
 
-$('photo').addEventListener('change', async (ev) => {
-  const file = ev.target.files[0]
-  if (!file) return
-  const bar = $('ocrProgress')
-  bar.hidden = false
-  bar.removeAttribute('value')
-  $('ocrText').hidden = false
-  $('ocrText').value = 'Rozpoznávám…'
-  try {
-    const T = await loadTesseract()
-    const res = await T.recognize(file, 'ces', {
-      logger: (m) => { if (m.status === 'recognizing text') bar.value = m.progress },
+  label(root, { x: X, y, w: CW, h: px(32) }, px(22), 'Příštích 7 dní', C.dim, dev.round ? '' : 'left')
+  y += px(36)
+  const labelW = Math.round(CW * 0.42)
+  for (const day of upcomingDays(list, today, 7)) {
+    const isToday = day.d === today
+    const items = day.shifts.length ? day.shifts : [null]
+    items.forEach((sh, k) => {
+      const rowH = sh && sh.n ? px(82) : px(56)
+      if (k === 0) label(root, { x: X, y, w: labelW, h: px(56) }, px(28), isToday ? 'Dnes' : day.label, isToday ? C.accent : day.weekend ? C.dim : C.text, 'left')
+      label(root, { x: X + labelW, y, w: CW - labelW, h: px(56) }, px(30), sh ? span(sh) : 'Volno', sh ? C.text : C.dim, 'right')
+      if (sh && sh.n) label(root, { x: X, y: y + px(48), w: CW, h: px(30) }, px(22), sh.n, C.dim, 'right')
+      y += rowH
     })
-    $('ocrText').value = res.data.text.trim()
-    $('ocrConvert').disabled = false
-  } catch (e) {
-    $('ocrText').value = 'Chyba: ' + e.message
-  } finally {
-    bar.hidden = true
+    rect(root, { x: X, y, w: CW, h: Math.max(1, px(2)) }, C.line)
+    y += px(4)
   }
-})
+  y += px(16)
 
-// Heuristic: keep lines that contain a date and a time range, comment out the rest.
-function guessFromText(raw) {
-  const DATE = /(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})?/
-  const TIME = /(\d{1,2}(?:[:.]\d{2})?)\s*[-–—]\s*(\d{1,2}(?:[:.]\d{2})?)/
-  const out = ['# Převedeno ze skenu – zkontrolujte řádky s #?']
-  for (const line of raw.split('\n').map((l) => l.trim()).filter(Boolean)) {
-    const d = line.match(DATE)
-    const rest = d ? line.slice(d.index + d[0].length) : ''
-    const t = rest.match(TIME)
-    if (d && t) {
-      const note = rest.slice(t.index + t[0].length).replace(/[|]/g, ' ').trim()
-      out.push(`${d[1]}.${d[2]}.${d[3] || ''} ${t[1]}-${t[2]}${note ? ' ' + note : ''}`)
-    } else if (d && /volno|dovol|V\b/i.test(rest)) {
-      out.push(`${d[1]}.${d[2]}.${d[3] || ''} volno`)
-    } else {
-      out.push('#? ' + line)
-    }
+  if (!list.length) {
+    label(root, { x: X, y, w: CW, h: px(110) }, px(22), 'Směny přidáte v aplikaci Zepp: Profil › hodinky › Nastavení aplikací › Šichta.', C.dim, 'wrap')
+    y += px(116)
   }
-  return out.join('\n')
+
+  const hm = (ms) => { const d = new Date(ms); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') }
+  const status = {
+    ok: ['Aktualizováno ' + hm(Date.now()), C.dim],
+    empty: ['Aktualizováno ' + hm(Date.now()), C.dim],
+    syncing: ['Synchronizuji…', C.dim],
+    phone: ['Telefon nedostupný, zobrazuji uložené směny.', C.err],
+  }[st.state]
+  label(root, { x: X, y, w: CW, h: px(64) }, px(22), status[0], status[1], 'wrap')
+  y += px(72)
+  const bw = px(220)
+  const bh = px(72)
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.className = 'btn'
+  btn.textContent = 'Obnovit'
+  Object.assign(btn.style, { left: Math.round((dev.w - bw) / 2) + 'px', top: y + 'px', width: bw + 'px', height: bh + 'px', borderRadius: bh / 2 + 'px', background: C.card, fontSize: px(30) + 'px' })
+  btn.addEventListener('click', () => {
+    $('state').value = 'syncing'
+    render()
+    setTimeout(() => { $('state').value = st.state === 'empty' ? 'empty' : 'ok'; render() }, 900)
+  })
+  root.appendChild(btn)
+  y += bh + BOTTOM_PAD
+  root.style.height = y + 'px'
 }
 
-$('ocrConvert').addEventListener('click', () => {
-  const add = guessFromText($('ocrText').value)
-  editor.value = (editor.value.trim() ? editor.value.trimEnd() + '\n\n' : '') + add + '\n'
-  update()
-  editor.scrollIntoView({ behavior: 'smooth' })
-})
+// ---- state ----
+const base = new Date()
+base.setSeconds(0, 0)
+const state = { shifts: [], now: base.getTime(), state: 'ok' }
 
-// ---- step 3: export ----
-function compact() {
-  return editor.value.split('\n').map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean).join('; ')
+function readState() {
+  const res = parse($('script').value)
+  state.shifts = res.shifts
+  $('errors').textContent = res.errors.map((e) => 'Řádek ' + e.line + ': ' + e.msg).join('\n')
+  // Slider: 15-minute steps over the next 3 days.
+  state.now = base.getTime() + Number($('time').value) * 15 * 60000
+  const d = new Date(state.now)
+  const wd = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'][d.getDay()]
+  $('timeOut').textContent = wd + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '. ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0')
+  state.state = $('state').value
 }
-$('copyZepp').addEventListener('click', () => {
-  if (parsed.errors.length && !confirm('Rozpis obsahuje ' + parsed.errors.length + ' chyb. Chybné řádky se přeskočí. Pokračovat?')) return
-  copy(compact(), 'Zkopírováno. Vložte do nastavení Šichty v aplikaci Zepp.')
-})
-$('dlSichta').addEventListener('click', () => download('rozpis.sichta', editor.value, 'text/plain;charset=utf-8'))
-$('dlIcs').addEventListener('click', () => download('smeny.ics', toIcs(parsed.shifts), 'text/calendar;charset=utf-8'))
-$('share').addEventListener('click', () => {
-  const url = location.origin + location.pathname + '#t=' + b64(editor.value)
-  history.replaceState(null, '', url)
-  copy(url, 'Odkaz zkopírován. Otevřete ho v telefonu.')
-})
 
-editor.value = initialText()
-update()
+const screens = []
+for (const dev of DEVICES) {
+  const fig = document.createElement('figure')
+  fig.className = 'device'
+  const bezel = document.createElement('div')
+  bezel.className = 'bezel ' + (dev.round ? 'round' : 'square')
+  const scale = dev.display / dev.w
+  const clip = document.createElement('div')
+  clip.className = 'clip ' + (dev.round ? 'round' : 'square')
+  Object.assign(clip.style, { width: dev.w * scale + 'px', height: dev.h * scale + 'px' })
+  const scr = document.createElement('div')
+  scr.className = 'screen'
+  Object.assign(scr.style, { width: dev.w + 'px', height: dev.h + 'px', transform: `scale(${scale})` })
+  const content = document.createElement('div')
+  content.className = 'content'
+  scr.appendChild(content)
+  clip.appendChild(scr)
+  bezel.appendChild(clip)
+  const cap = document.createElement('figcaption')
+  cap.textContent = dev.name
+  fig.append(bezel, cap)
+  $('stage').appendChild(fig)
+  screens.push({
+    draw() {
+      const top = scr.scrollTop
+      content.replaceChildren()
+      drawHome(content, dev, state)
+      scr.scrollTop = top
+    },
+  })
+}
+const hint = document.createElement('p')
+hint.className = 'stage-hint'
+hint.textContent = 'Kolečkem nebo tažením posunete obrazovku na seznam dní.'
+$('stage').appendChild(hint)
+
+function render() {
+  readState()
+  screens.forEach((s) => s.draw())
+}
+
+$('script').value = example()
+$('controls').addEventListener('input', render)
+// Keep the countdown live, like the watch does every 30 s.
+setInterval(() => {
+  const b = new Date()
+  b.setSeconds(0, 0)
+  if (b.getTime() !== base.getTime()) {
+    base.setTime(b.getTime())
+    render()
+  }
+}, 30000)
+render()
 </script>
 </body>
 </html>

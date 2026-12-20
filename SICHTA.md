@@ -66,7 +66,7 @@ npm run sichta -- examples/rozpis.sichta --json   # JSON pro další zpracován�
 npm run sichta -- examples/rozpis.sichta --ics > smeny.ics   # export do kalendáře
 ```
 
-Totéž umí webová stránka v `docs/` (náhled, sken papíru, export).
+Totéž umí webová stránka `docs/rozpis.html` (náhled, sken papíru, export).
 
 ## Prompt pro AI
 
