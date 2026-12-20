@@ -152,17 +152,15 @@ function occurrences(ev, fromMs, toMs) {
   const out = []
   let n = 0
   // Walk day by day (bounded): fine for shift calendars spanning months.
-  const weekOf = (day) => Math.floor((fromIso(day).getTime() - fromIso(firstDay).getTime() + 3 * 3600000) / DAY_MS)
   const firstDow = fromIso(firstDay).getDay()
+  const monday = addDays(firstDay, -((firstDow + 6) % 7))
+  const since = (a, b) => Math.round((fromIso(b).getTime() - fromIso(a).getTime()) / DAY_MS)
   for (let i = 0, day = firstDay; i < 3700; i++, day = addDays(day, 1)) {
-    const offset = weekOf(day)
     let hit
-    if (r.FREQ === 'DAILY') hit = offset % interval === 0
+    if (r.FREQ === 'DAILY') hit = since(firstDay, day) % interval === 0
     else {
-      // Weeks counted from the Monday-based week of the first occurrence.
-      const wk = Math.floor((offset + ((firstDow + 6) % 7)) / 7)
       const dow = fromIso(day).getDay()
-      hit = wk % interval === 0 && (days ? days.includes(dow) : dow === firstDow)
+      hit = Math.floor(since(monday, day) / 7) % interval === 0 && (days ? days.includes(dow) : dow === firstDow)
     }
     if (!hit) continue
     const t = at(day)

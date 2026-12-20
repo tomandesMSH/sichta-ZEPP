@@ -18,7 +18,7 @@
 // A shift is { d: 'YYYY-MM-DD', s: start minute, e: end minute (> s, may be
 // past 1440 for overnight shifts), n: note }.
 
-import { isoDate, fromIso, addDays, isValidDate, daysInMonth } from './dates'
+import { isoDate, fromIso, addDays, isValidDate, daysInMonth } from './dates.js'
 
 const MONTHS = {
   leden: 1, unor: 2, brezen: 3, duben: 4, kveten: 5, cerven: 6,
