@@ -111,8 +111,8 @@ function normalizeLine(line) {
     .replace(/\u00a0/g, ' ')
     .replace(/(\d{1,2})\.\s+(\d{1,2})\./g, '$1.$2.')
     .replace(/(\d{1,2}\.\d{1,2}\.)\s+(\d{4})(?![\d:.-])/g, '$1$2')
-    .replace(WEEKDAY_RE, '')
     .trim()
+    .replace(WEEKDAY_RE, '')
 }
 
 function parseDateList(text, ctx) {

@@ -51,11 +51,16 @@ test('labels', () => {
   assert.equal(span({ s: 1320, e: 1800 }), '22:00-6:00')
 })
 
-test('headline matches the example "Zítra 6:00-14:00 / Za 2 h 15 min"', () => {
-  const h = headline(list, toMs('2026-12-21', 360) - 135 * 60000)
+test('headline: "Zítra" + "6:00-14:00", countdown', () => {
+  const h = headline(list, toMs('2026-12-20', 20 * 60))
   assert.equal(h.day, 'Zítra')
   assert.equal(h.time, '6:00-14:00')
-  assert.equal(h.rel, 'Za 2 h 15 min')
+  assert.equal(h.rel, 'Za 10 h')
+  assert.equal(h.note, 'A')
+  assert.equal(headline(list, toMs('2026-12-21', 360) - 135 * 60000).rel, 'Za 2 h 15 min')
+  const on = headline(list, toMs('2026-12-21', 600))
+  assert.equal(on.day, 'Dnes')
+  assert.equal(on.rel, 'Končí za 4 h')
   assert.equal(headline([], Date.now()).day, 'Žádná směna')
 })
 
