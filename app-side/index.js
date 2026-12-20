@@ -36,7 +36,7 @@ function windowDates() {
   return { from: addDays(today.slice(0, 8) + '01', -PAST_DAYS), to: addDays(today, FUTURE_DAYS) }
 }
 
-export function normalizeUrl(url) {
+function normalizeUrl(url) {
   const u = String(url || '').trim().replace(/^webcals?:\/\//i, 'https://')
   return /^https?:\/\/\S+$/i.test(u) ? u : ''
 }

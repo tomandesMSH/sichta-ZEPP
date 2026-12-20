@@ -5,7 +5,7 @@ import { setStatusBarVisible, prop, align, text_style } from '@zos/ui'
 import { LocalStorage } from '@zos/storage'
 import { isoDate } from '../shared/dates.js'
 import { headline, totals, hoursText, upcomingDays, span } from '../shared/shifts.js'
-import { X, CW, W, TOP, BOTTOM_PAD, C, px, text, rect, button, widgetBag, onPullDown } from '../utils/ui'
+import { X, CW, W, TOP, BOTTOM_PAD, ROUND, C, px, text, rect, button, widgetBag, onPullDown } from '../utils/ui'
 
 const storage = new LocalStorage()
 const CACHE_KEY = 'data'
@@ -131,7 +131,7 @@ Page(
       y += boxH + px(24)
 
       // ---- next 7 days ----
-      bag.add(text({ x: X, y, w: CW, h: px(32), text: 'Příštích 7 dní', text_size: px(22), color: C.dim }))
+      bag.add(text({ x: X, y, w: CW, h: px(32), text: 'Příštích 7 dní', text_size: px(22), color: C.dim, align_h: ROUND ? align.CENTER_H : align.LEFT }))
       y += px(36)
       const labelW = Math.round(CW * 0.42)
       for (const day of upcomingDays(list, today, 7)) {
